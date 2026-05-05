@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Canteen Street Foods POS</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div class="container">
+        <h1>Canteen POS System</h1>
+        
+        <div class="menu-list">
+            <strong>Welcome! Here is our Street Food Menu:</strong>
+            <ul>
+                <li><span>Burger</span> <span>60 pesos</span></li>
+                <li><span>Fries</span> <span>50 pesos</span></li>
+                <li><span>Fishbol</span> <span>20 pesos</span></li>
+                <li><span>Kikiam</span> <span>25 pesos</span></li>
+            </ul>
+        </div>
+
+        <p class="instruction">Add items to your order, specify quantity, and enter your cash amount.</p>
+
+        <button class="btn btn-add" id="add-item-btn">Add a food item</button>
+
+        <div id="order-container">
+            <!-- First item row -->
+            <div class="order-item">
+                <div class="input-group">
+                    <label>Choice</label>
+                    <select class="food-select">
+                        <option value="Burger">Burger</option>
+                        <option value="Fries">Fries</option>
+                        <option value="Fishbol">Fishbol</option>
+                        <option value="Kikiam">Kikiam</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label>Quantity</label>
+                    <input type="number" class="qty-input" value="1" min="1">
+                </div>
+            </div>
+        </div>
+
+        <div class="payment-section">
+            <div class="input-group" style="margin-bottom: 15px;">
+                <label>Cash Amount (Pesos)</label>
+                <input type="number" id="cash-input" placeholder="0.00">
+            </div>
+            <button class="btn btn-pay" id="pay-btn">Pay Now!</button>
+        </div>
+    </div>
+
+    <!-- Custom Dialog -->
+    <div id="overlay"></div>
+    <div id="message-box">
+        <h3 id="msg-title">Transaction Receipt</h3>
+        <p id="msg-content"></p>
+        <button id="modal-close-btn" class="modal-btn" onclick="closeModal()">Close</button>
+    </div>
+
+    <script>
+        // MENU DATA OBJECT
+        var foodPrices = {
+            "Burger": 60,
+            "Fries": 50,
+            "Fishbol": 20,
+            "Kikiam": 25
+        };
+
+        // Track if the current modal content represents a successful transaction
+        var isTransactionSuccess = false;
+
+        // DOM ELEMENTS
+        var orderContainer = document.getElementById('order-container');
+        var addItemBtn = document.getElementById('add-item-btn');
+        var payBtn = document.getElementById('pay-btn');
+        var cashInput = document.getElementById('cash-input');
+        var messageBox = document.getElementById('message-box');
+        var overlay = document.getElementById('overlay');
+        var msgContent = document.getElementById('msg-content');
+        var modalBtn = document.getElementById('modal-close-btn');
+
+        // FUNCTION TO ADD NEW ROW
+        addItemBtn.onclick = function() {
+            var newRow = document.createElement('div');
+            newRow.className = 'order-item';
+            
+            var html = '<div class="input-group">' +
+                            '<label>Extra Choice</label>' +
+                            '<select class="food-select">' +
+                                '<option value="Burger">Burger</option>' +
+                                '<option value="Fries">Fries</option>' +
+                                '<option value="Fishbol">Fishbol</option>' +
+                                '<option value="Kikiam">Kikiam</option>' +
+                            '</select>' +
+                        '</div>' +
+                        '<div class="input-group">' +
+                            '<label>Quantity</label>' +
+                            '<input type="number" class="qty-input" value="1" min="1">' +
+                        '</div>';
+            
+            newRow.innerHTML = html;
+            orderContainer.appendChild(newRow);
+        };
+
+        // FUNCTION TO PROCESS PAYMENT
+        payBtn.onclick = function() {
+            var totalCost = 0;
+            var selects = document.getElementsByClassName('food-select');
+            var quantities = document.getElementsByClassName('qty-input');
+            var cashValue = parseFloat(cashInput.value);
+
+            // 1. Calculate Total
+            for (var i = 0; i < selects.length; i++) {
+                var itemName = selects[i].value;
+                var qty = parseInt(quantities[i].value);
+                if (isNaN(qty) || qty < 0) qty = 0;
+                totalCost += foodPrices[itemName] * qty;
+            }
+
+            // 2. Validation
+            if (isNaN(cashValue) || cashValue <= 0) {
+                isTransactionSuccess = false;
+                showModal("Error", "Please enter a valid cash amount.", "Close");
+                return;
+            }
+
+            if (cashValue < totalCost) {
+                isTransactionSuccess = false;
+                showModal("Insufficient Funds", "Total cost is " + totalCost + " pesos. You need " + (totalCost - cashValue) + " more.", "Try Again");
+            } else {
+                var change = cashValue - totalCost;
+                isTransactionSuccess = true;
+                showModal("Transaction Successful!", "Total: " + totalCost + " pesos<br>Cash: " + cashValue + " pesos<br><br><strong>Your Change: " + change + " pesos</strong>", "Next Order");
+            }
+        };
+
+        // FUNCTION TO RESET THE POS (Initial Phase)
+        function nextOrder() {
+            // 1. Reset Cash Input
+            cashInput.value = "";
+
+            // 2. Remove all but the first order item row
+            var items = document.getElementsByClassName('order-item');
+            while (items.length > 1) {
+                orderContainer.removeChild(items[1]);
+            }
+
+            // 3. Reset the first row inputs
+            var firstSelect = items[0].getElementsByClassName('food-select')[0];
+            var firstQty = items[0].getElementsByClassName('qty-input')[0];
+            firstSelect.selectedIndex = 0;
+            firstQty.value = 1;
+        }
+
+        // MODAL HELPERS
+        function showModal(title, text, buttonText) {
+            document.getElementById('msg-title').innerText = title;
+            msgContent.innerHTML = text;
+            modalBtn.innerText = buttonText;
+            messageBox.style.display = 'block';
+            overlay.style.display = 'block';
+        }
+
+        function closeModal() {
+            messageBox.style.display = 'none';
+            overlay.style.display = 'none';
+            
+            // If the transaction was successful, reset for the next customer
+            if (isTransactionSuccess) {
+                nextOrder();
+                isTransactionSuccess = false; // reset flag
+            }
+        }
+    </script>
+</body>
+</html>
